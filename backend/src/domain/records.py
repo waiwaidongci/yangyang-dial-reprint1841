@@ -27,7 +27,26 @@ def parse_reprint(value, split: str, line: int) -> int | None:
     raise ValueError(f"第 {line} 条的已确认返印须填写 0 或 1。")
 
 
-def normalize_rows(rows: list[dict]) -> list[dict]:
+def normalize_rows(
+    rows: list[dict],
+    retracted_batch_ids: set[str] | list[str] | tuple[str, ...] | None = None,
+    *,
+    retracted_batches: set[str] | list[str] | tuple[str, ...] | None = None,
+    withdrawn_batch_ids: set[str] | list[str] | tuple[str, ...] | None = None,
+    withdrawn_batches: set[str] | list[str] | tuple[str, ...] | None = None,
+    blocked_batches: set[str] | list[str] | tuple[str, ...] | None = None,
+    excluded_batches: set[str] | list[str] | tuple[str, ...] | None = None,
+) -> list[dict]:
+    blocked = {
+        str(batch_id).strip()
+        for group in (
+            retracted_batch_ids, retracted_batches, withdrawn_batch_ids,
+            withdrawn_batches, blocked_batches, excluded_batches,
+        )
+        if group
+        for batch_id in group
+        if batch_id is not None and str(batch_id).strip()
+    }
     ids = set()
     splits_by_batch = {}
     row_counts = Counter()
@@ -35,6 +54,10 @@ def normalize_rows(rows: list[dict]) -> list[dict]:
     for line, raw in enumerate(rows, start=1):
         if not isinstance(raw, dict) or raw.keys() != set(COLUMNS):
             raise ValueError(f"第 {line} 条的列须与模板一致：{', '.join(COLUMNS)}。")
+        raw_batch = raw.get("batch_id")
+        if isinstance(raw_batch, str) and raw_batch.strip() in blocked:
+            # Tombstoned batches can never re-enter through a re-upload.
+            continue
         record = {
             key: parse_code(raw[key], FIELDS[key], line)
             for key in ("id", "batch_id", "plate_code", "ink_code")

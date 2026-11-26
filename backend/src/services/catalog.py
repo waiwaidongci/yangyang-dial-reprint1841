@@ -5,6 +5,7 @@ from sqlalchemy import select
 
 from src.domain.project import normalize_rows, SPEC
 from src.models.dataset import Dataset
+from src.services.retraction_guard import OPERATION_LOCK, retracted_batch_ids
 from src.utils.csv_files import read_rows
 
 
@@ -24,15 +25,19 @@ def get_dataset(session, dataset_id):
 
 
 def add_dataset(session, name, rows, owner):
-    normalized = normalize_rows(rows)
+    blocked_batches = retracted_batch_ids(session)
+    normalized = normalize_rows(rows, blocked_batches)
     encoded = json.dumps(normalized, ensure_ascii=False, sort_keys=True, allow_nan=False).encode()
-    dataset = Dataset(name=name, rows=normalized, checksum=hashlib.sha256(encoded).hexdigest(), created_by=owner)
+    dataset = Dataset(name=name, rows=normalized, checksum=hashlib.sha256(encoded).hexdigest(),
+                     original_checksum=hashlib.sha256(encoded).hexdigest(), created_by=owner)
     session.add(dataset)
     session.flush()
     return dataset
 
 
 def import_dataset(session, payload, owner):
-    dataset = add_dataset(session, payload.name, read_rows(payload.csv, SPEC['columns']), owner)
-    session.commit()
-    return overview(dataset)
+    rows = read_rows(payload.csv, SPEC['columns'])
+    with OPERATION_LOCK:
+        dataset = add_dataset(session, payload.name, rows, owner)
+        session.commit()
+        return overview(dataset)

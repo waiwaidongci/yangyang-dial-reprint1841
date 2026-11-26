@@ -24,6 +24,7 @@ API 默认监听 `127.0.0.1:19340`。接口文档在 `/api/docs`，机器可读�
 2. `GET /api/spec` 查看 CSV 列、参数和结果口径。`GET /api/datasets` 查找演示台账，或用 `POST /api/datasets` 提交带 `name`、`csv` 的 JSON。
 3. `POST /api/runs` 提交 `dataset_id`、`label` 和可选的 `settings`。响应包含运行 ID 及最终状态。`GET /api/runs/{id}` 返回业务指标、表格或失败原因。
 4. 负责人调用 `POST /api/runs/{id}/review`，提交 `decision`（`approved` 或 `rejected`）和 `note`。批准后可通过 `GET /api/runs/{id}/export/{table_key}` 下载业务表。表名和字段从运行结果取得。
+5. 发现混入的试印批时，调用 `POST /api/retractions` 提交 `batch_id`（也可使用 `/api/batches/{batch_id}/retract` 等别名）。该批会从所有台账和旧运行明细中清除，相关已批编码册立即停止导出，复核记录保留；其他已批编码册不受影响。用 `POST /api/runs/{id}/recompute` 按原参数重算，历史不足时运行失败且不出新册，足够后重新复核即可恢复发放。
 
 ## 代码与配置
 

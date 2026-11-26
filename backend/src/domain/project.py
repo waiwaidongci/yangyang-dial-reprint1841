@@ -5,13 +5,40 @@ from .evaluation import holdout_diagnostics
 from .fixtures import demo_rows
 from .records import normalize_rows
 from .reports import comparison_table, frozen_codebook, review_queue, trace_table
+from .retractions import drop_batches, normalize_batch_ids
 from .settings import SPEC, parse_settings
 
 __all__ = ["SPEC", "demo_rows", "normalize_rows", "analyze"]
 
 
-def analyze(rows: list[dict], settings: dict) -> dict:
+def analyze(
+    rows: list[dict],
+    settings: dict,
+    retracted_batches=None,
+    *,
+    retracted_batch: str | None = None,
+    retracted_batch_ids=None,
+    withdrawn_batches=None,
+    withdrawn_batch: str | None = None,
+    withdrawn_batch_ids=None,
+    blocked_batches=None,
+    blocked_batch_ids=None,
+    excluded_batches=None,
+    excluded_batch_ids=None,
+    removed_batches=None,
+    dropped_batches=None,
+) -> dict:
     options = parse_settings(settings)
+    blocked = normalize_batch_ids(retracted_batches)
+    simple_values = [retracted_batch, withdrawn_batch]
+    blocked.update(normalize_batch_ids([value for value in simple_values if value]))
+    for group in (
+        retracted_batch_ids, withdrawn_batches, withdrawn_batch_ids,
+        blocked_batches, blocked_batch_ids, excluded_batches,
+        excluded_batch_ids, removed_batches, dropped_batches,
+    ):
+        blocked.update(normalize_batch_ids(group))
+    rows = drop_batches(rows, blocked) if blocked else rows
     ordered = sorted(normalize_rows(rows), key=lambda row: row["id"])
     train = [row for row in ordered if row["split"] == "train"]
     weight = options["smoothing"]

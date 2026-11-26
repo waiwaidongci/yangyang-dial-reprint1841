@@ -10,6 +10,11 @@ class Role(StrEnum):
 class RunStatus(StrEnum):
     COMPLETED = 'completed'
     FAILED = 'failed'
+    RETRACTED = 'retracted'
+    REVOKED = 'revoked'
+    WITHDRAWN = 'withdrawn'
+    BLOCKED = 'blocked'
+    STALE = 'stale'
 
 
 class Decision(StrEnum):
